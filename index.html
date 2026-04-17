@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skyschool | Ascension Immersive</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;900&display=swap" rel="stylesheet">
+    <style>
+        [x-cloak] { display: none !important; }
+        body, html { margin: 0; padding: 0; overflow: hidden; background: #000; font-family: 'Outfit', sans-serif; }
+
+        .bg-world {
+            position: fixed; inset: 0;
+            background-image: url('fond.jpg');
+            background-size: cover; background-position: center;
+            transition: all 1.5s cubic-bezier(0.23, 1, 0.32, 1);
+            z-index: 1;
+        }
+
+        /* CONFIGURATION DES ZOOMS */
+        .step-0 { transform: scale(1); filter: brightness(0.3) blur(10px); }
+        
+        /* Zoom 1 : Focus Red */
+        .step-1 { transform: scale(2.5) translateY(10%) translateX(-10%); filter: brightness(0.7); }
+        
+        /* Zoom 2 : Transition */
+        .step-2 { transform: scale(3.5) translateY(15%) translateX(0%); filter: brightness(0.7); }
+        
+        /* Zoom 3 : CIBLAGE SILVER (En haut à gauche) */
+        /* On pousse l'image vers le BAS et vers la DROITE pour centrer le coin haut-gauche */
+        .step-3 { transform: scale(5.5) translateY(38%) translateX(38%); filter: brightness(0.9); }
+
+        .overlay-glass { background: radial-gradient(circle, rgba(0,0,0,0) 0%, rgba(0,0,0,0.8) 100%); z-index: 2; }
+        
+        .pokeball {
+            width: 40px; height: 40px; border-radius: 50%; border: 3px solid #000;
+            background: linear-gradient(to bottom, #ff1c1c 50%, white 50%);
+            animation: spin 3s linear infinite;
+        }
+        @keyframes spin { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+        
+        .course-reader { background: rgba(10, 10, 10, 0.98); backdrop-filter: blur(25px); border: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body x-data="adventure()">
+
+    <div class="bg-world" :class="'step-' + currentStep"></div>
+    <div class="fixed inset-0 overlay-glass pointer-events-none"></div>
+
+    <div x-show="currentStep === 0" @click="currentStep = 1" class="fixed inset-0 z-[100] cursor-pointer flex items-center justify-center">
+        <div class="text-center group">
+            <div class="pokeball mx-auto mb-6 group-hover:scale-125 transition-transform"></div>
+            <h2 class="text-white text-2xl font-light tracking-[0.8em] animate-pulse uppercase">Entrer dans la tour</h2>
+        </div>
+    </div>
+
+    <div class="fixed inset-0 z-10 flex flex-col justify-between pointer-events-none" x-show="currentStep !== 0 && !showCourse" x-cloak>
+        
+        <header class="p-8 flex justify-between items-center pointer-events-auto">
+            <h1 class="text-white font-black italic text-2xl tracking-tighter">SKYSCHOOL</h1>
+            
+            <div class="flex items-center gap-6">
+                <button x-show="unlocked.length > 0" @click="resetProgress()" 
+                        class="text-white/20 hover:text-red-500 transition-colors text-[10px] font-black uppercase tracking-[0.2em]">
+                    Réinitialiser
+                </button>
+
+                <div class="flex gap-3 bg-black/60 p-2 px-4 rounded-full border border-white/20 backdrop-blur-md">
+                    <template x-for="(badge, index) in 3">
+                        <div class="w-10 h-10 rounded-full border-2 flex items-center justify-center transition-all duration-700"
+                             :class="unlocked.includes(index + 1) ? 'bg-yellow-400 border-yellow-200 rotate-[360deg] shadow-[0_0_15px_#fbbf24]' : 'bg-black/40 border-white/10 opacity-30'">
+                            <span x-text="unlocked.includes(index + 1) ? '⭐' : index + 1" class="text-xs font-bold text-white"></span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-grow flex items-center justify-center px-6">
+            <template x-for="(cat, index) in categories" :key="index">
+                <div x-show="currentStep === (index + 1)" 
+                     x-transition:enter="transition ease-out duration-700 opacity-0 translate-y-12"
+                     class="text-center pointer-events-auto">
+                    <div class="bg-white/10 backdrop-blur-sm border border-white/20 p-8 rounded-[3rem]">
+                        <span class="text-cyan-400 text-xs font-black uppercase tracking-[0.4em] mb-2 block" x-text="cat.tag"></span>
+                        <h2 class="text-white text-6xl md:text-8xl font-black uppercase italic mb-6 leading-none" x-text="cat.title"></h2>
+                        <p class="text-white/80 text-lg max-w-md mx-auto font-light mb-8" x-text="cat.desc"></p>
+                        
+                        <button @click="unlocked.includes(index+1) ? openCourse(index) : verifyAccess(index+1)" 
+                                class="px-12 py-4 rounded-full font-black uppercase tracking-widest transition-all shadow-2xl"
+                                :class="unlocked.includes(index+1) ? 'bg-green-500 text-white hover:bg-green-400' : 'bg-white text-black hover:bg-cyan-400'">
+                            <span x-text="unlocked.includes(index+1) ? 'Accéder au contenu' : 'Entrer le Code'"></span>
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </main>
+
+        <nav class="p-10 flex justify-center gap-8 pointer-events-auto">
+            <template x-for="n in 3">
+                <button @click="currentStep = n" class="group flex flex-col items-center gap-2">
+                    <div class="h-1.5 transition-all duration-700 rounded-full"
+                         :class="currentStep === n ? 'w-24 bg-white shadow-[0_0_10px_#fff]' : 'w-6 bg-white/20 group-hover:bg-white/60'"></div>
+                    <span class="text-[9px] font-black text-white tracking-widest uppercase opacity-40 group-hover:opacity-100" x-text="'Étage 0' + n"></span>
+                </button>
+            </template>
+        </nav>
+    </div>
+
+    <div x-show="showCourse" x-cloak class="fixed inset-0 z-[150] flex items-center justify-center p-4 md:p-10">
+        <div class="course-reader w-full max-w-4xl h-full max-h-[85vh] rounded-[2rem] overflow-hidden flex flex-col shadow-2xl border border-white/20" @click.away="showCourse = false">
+            <div class="p-6 border-b border-white/10 flex justify-between items-center bg-white/5">
+                <h3 class="text-white font-black uppercase tracking-widest" x-text="categories[activeCourseIdx]?.title"></h3>
+                <button @click="showCourse = false" class="text-white/50 hover:text-white transition-colors text-xs font-bold uppercase tracking-tighter">Fermer</button>
+            </div>
+            <div class="p-8 md:p-12 overflow-y-auto text-white/90 prose prose-invert max-w-none">
+                <div x-html="categories[activeCourseIdx]?.content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function adventure() {
+            return {
+                currentStep: 0,
+                showCourse: false,
+                activeCourseIdx: 0,
+                unlocked: [], 
+                passwords: { 1: "Jrm", 2: "Mate", 3: "techno" },
+                categories: [
+                    { 
+                        title: "Bases", tag: "Module 01", 
+                        desc: "Faut trouver qlq chose",
+                        content: `<h2 class="text-3xl font-bold mb-4 text-cyan-400">Guide de Survie</h2><p>Bienvenue à l'étage 1. Ici on apprend les bases du serveur.</p>`
+                    },
+                    { 
+                        title: "Combat", tag: "Module 02", 
+                        desc: "Analyse des switchs et priorités stratégiques.",
+                        content: `<h2 class="text-3xl font-bold mb-4 text-cyan-400">Art de la Guerre</h2><p>L'étage 2 est dédié à la stratégie de combat pur.</p>`
+                    },
+                    { 
+                        title: "Élite", tag: "Module 03", 
+                        desc: "Recherche avancée et légendaires.",
+                        content: `<h2 class="text-3xl font-bold mb-4 text-cyan-400">Maître de la Tour</h2><p>Tu as trouvé Silver. Voici les secrets des Pokémon de légende.</p>`
+                    }
+                ],
+                verifyAccess(id) {
+                    const input = prompt("Entrez la clé d'accès :");
+                    if(input === this.passwords[id]) {
+                        if(!this.unlocked.includes(id)) {
+                            this.unlocked.push(id);
+                            localStorage.setItem('skyschool_unlocked', JSON.stringify(this.unlocked));
+                        }
+                    } else { alert("Code erroné."); }
+                },
+                openCourse(index) {
+                    this.activeCourseIdx = index;
+                    this.showCourse = true;
+                },
+                resetProgress() {
+                    if(confirm("Réinitialiser les badges ?")) {
+                        this.unlocked = [];
+                        localStorage.removeItem('skyschool_unlocked');
+                        this.currentStep = 0;
+                    }
+                },
+                init() {
+                    const saved = localStorage.getItem('skyschool_unlocked');
+                    if(saved) this.unlocked = JSON.parse(saved);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
